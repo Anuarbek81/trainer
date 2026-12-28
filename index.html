@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Тренер">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Личный тренер</title>
+<style>
+:root{--bg:#101214;--card:#1b1f23;--line:#2c3238;--ink:#f2f4f5;--soft:#9aa4ad;--acc:#ffc61a;--ok:#3ccf7a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(150px + env(safe-area-inset-bottom))}
+h1{font-size:24px;margin:4px 0 12px}h2{font-size:17px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.soft{color:var(--soft);font-size:14px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:10px 12px;min-height:44px}
+button.main{background:var(--acc);color:#181400;font-weight:700;width:100%;min-height:52px}
+.row{display:flex;gap:8px;align-items:center}.grow{flex:1;min-width:0}
+.set{display:grid;grid-template-columns:24px 1fr 1fr 52px;gap:8px;margin-top:8px;align-items:center}
+.set input{width:100%;text-align:center}
+.set.done input{background:#17311f}.set.done button{background:var(--ok);color:#06210f}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;color:var(--soft);font-size:13px;min-height:60px}
+nav button.on{color:var(--acc);font-weight:700}
+#timer{position:fixed;left:16px;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));background:var(--acc);color:#181400;border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:8px;font-weight:700}
+#timer span{flex:1;font-size:22px}#timer button{background:#0002;color:#181400}
+svg{width:100%;height:90px;display:block;margin-top:8px}
+.chk{margin-top:10px;font-size:15px}.chk input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--ok)}
+textarea{width:100%;min-height:110px;margin:8px 0;font-size:16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="timer"><span></span><button data-a="add">+15 с</button><button data-a="skip">Пропустить</button></div>
+<nav></nav>
+<script>
+// [название, группа, инвентарь, шаг веса кг, стартовый вес, техника]
+const EX={
+ squat:['Приседания со штангой','Ноги','Штанга',2.5,20,'Стойки: гриф на уровне груди, страховочные упоры чуть ниже нижней точки. Гриф на верх спины, ноги на ширине плеч. Садиться, отводя таз, колени по направлению носков, спина прямая. Первый раз — с пустым грифом (20 кг).'],
+ legpress:['Жим ногами','Ноги','Тренажёр',5,30,'Спинку выставить так, чтобы поясница плотно лежала. Стопы на ширине плеч в середине платформы. Снять упоры рукоятками, опускать, пока таз не отрывается, колени до конца не выпрямлять. В конце вернуть упоры.'],
+ goblet:['Приседания с гантелью','Ноги','Гантель',2,8,'Гантель держать вертикально у груди двумя руками. Садиться между бёдер, локти внутри колен, пятки на полу.'],
+ legext:['Разгибание ног','Квадрицепс','Тренажёр',5,15,'Спинку подвинуть так, чтобы колено было напротив оси тренажёра. Валик над стопой. Выпрямлять плавно, опускать 2–3 секунды.'],
+ rdl:['Румынская тяга','Задняя поверхность','Штанга',2.5,20,'Колени чуть согнуты. Отводить таз назад, гриф скользит по ногам до середины голени, спина всё время прямая. Начинать с пустого грифа.'],
+ legcurl:['Сгибание ног','Задняя поверхность','Тренажёр',5,15,'Колено напротив оси, валик над пяткой. Таз не отрывать, сгибать плавно, опускать медленно.'],
+ thrust:['Ягодичный мост со штангой','Задняя поверхность','Штанга',2.5,20,'Лопатки на краю скамьи, гриф на тазу через подкладку. Поднять таз, вверху сжать ягодицы, поясницу не прогибать.'],
+ bench:['Жим штанги лёжа','Грудь','Штанга',2.5,20,'Глаза под грифом, лопатки сведены, ноги в пол. Выставить страховочные упоры. Опускать к низу груди. Без страхующего не работать до отказа.'],
+ chest:['Жим в тренажёре от груди','Грудь','Тренажёр',5,15,'Сиденье так, чтобы рукояти были на уровне середины груди. Лопатки прижаты к спинке, локти чуть ниже плеч, жать без рывка.'],
+ incline:['Жим гантелей на наклонной','Грудь','Гантели',2,8,'Скамья под 30°. Гантели поднять с колен, жать вверх, опускать до уровня груди.'],
+ pulldown:['Тяга верхнего блока','Спина','Тренажёр',5,25,'Валик плотно прижать к бёдрам. Хват чуть шире плеч, грудь вперёд, тянуть локти вниз к бокам до верха груди. Не раскачиваться, за голову не тянуть.'],
+ row:['Тяга нижнего блока сидя','Спина','Тренажёр',5,20,'Ступни в упоры, колени чуть согнуты, спина прямая. Тянуть рукоять к животу, в конце свести лопатки.'],
+ dbrow:['Тяга гантели в наклоне','Спина','Гантель',2,10,'Колено и рука на скамье, спина параллельно полу. Вести локоть назад вдоль корпуса.'],
+ ohp:['Жим гантелей сидя','Плечи','Гантели',2,6,'Спинку поставить вертикально и прижаться. Гантели у ушей, жать вверх, поясницу не прогибать.'],
+ lateral:['Махи гантелями в стороны','Плечи','Гантели',1,4,'Локти чуть согнуты, поднимать до уровня плеч без рывка. Вес маленький.'],
+ curl:['Сгибание на бицепс','Бицепс','Гантели',1,6,'Локти прижаты к бокам, корпус не качать.'],
+ hammer:['Молотковые сгибания','Бицепс','Гантели',1,6,'Ладони смотрят друг на друга, локти прижаты.'],
+ pushdown:['Разгибание на блоке','Трицепс','Тренажёр',2.5,10,'Блок вверху, локти у корпуса и неподвижны, двигаются только предплечья.'],
+ french:['Разгибание гантели из-за головы','Трицепс','Гантель',2,6,'Сидя, гантель двумя руками за голову, локти смотрят вверх, опускать плавно.'],
+ plank:['Планка','Пресс','Свой вес',0,0,'Локти под плечами, тело одной линией, живот напряжён. В поле повторов пишите секунды.'],
+ crunch:['Скручивания','Пресс','Свой вес',0,0,'Лёжа, колени согнуты, отрывать только лопатки, шею руками не тянуть.']
+};
+const DAYS=[
+ ['День A',['legpress','chest','pulldown','ohp','legcurl','plank']],
+ ['День B',['rdl','incline','row','legext','lateral','curl']],
+ ['День C',['goblet','bench','dbrow','thrust','pushdown','crunch']]
+];
+const WARM=['5–7 минут: быстрая ходьба на беговой дорожке или эллиптический тренажёр («шагаете», держась за подвижные ручки)','Круги плечами и руками — по 10','«Кошка-корова» на четвереньках — 10','Выпад назад с поворотом корпуса — по 6 на сторону','Приседания без веса — 10','Круги тазом и голеностопом — по 10'];
+const COOL=['Растяжка груди у стены — по 30 сек','Задняя поверхность бедра: наклон к прямой ноге — по 30 сек','Растяжка сгибателей бедра в выпаде — по 30 сек','Поза ребёнка — 40 сек'];
+const list=(t,a,o)=>`<details class="card" ${o?'open':''}><summary><b>${t}</b></summary>${a.map(x=>`<label class="row chk"><input type="checkbox"><span>${x}</span></label>`).join('')}</details>`;
+const GOALS={tone:['Подтянуться, быть сильнее',3,10,12,90],mass:['Набрать мышцы',3,8,12,90],power:['Стать сильнее',4,4,6,150],lean:['Похудеть, подтянуться',3,12,15,60]};
+const KEY='trainer1';
+let S={goal:'tone',day:0,log:[],body:[],cur:null},tab='home',rest=0;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+
+const last=id=>{for(let i=S.log.length-1;i>=0;i--){const e=S.log[i].ex.find(x=>x.id===id);if(e)return e}};
+// Все подходы на верхней границе повторов -> прибавить шаг, иначе тот же вес
+function nextWeight(prev,step,start,sets,top){
+ if(!prev||!prev.sets.length)return start;
+ const w=Math.max(...prev.sets.map(s=>s.w));
+ return prev.sets.length>=sets&&prev.sets.every(s=>s.w>=w&&s.r>=top)?w+step:w;
+}
+function makeEx(id){
+ const [, ,,step,start]=EX[id],[,sets,low,top]=GOALS[S.goal];
+ const w=nextWeight(last(id),step,start,sets,top);
+ return{id,sets:Array.from({length:sets},()=>({w,r:id==='plank'?30:low,ok:false}))};
+}
+const startWorkout=()=>{S.cur={t:Date.now(),name:DAYS[S.day][0],ex:DAYS[S.day][1].map(makeEx)};save()};
+function finish(){
+ const ex=S.cur.ex.map(e=>({id:e.id,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
+ if(ex.length){S.log.push({t:S.cur.t,name:S.cur.name,min:Math.round((Date.now()-S.cur.t)/60000),ex});S.day=(S.day+1)%DAYS.length}
+ S.cur=null;rest=0;save();
+}
+const volume=w=>w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+s.w*s.r,0),0);
+function chart(v){
+ if(v.length<2)return'';
+ const lo=Math.min(...v),hi=Math.max(...v),p=v.map((y,i)=>`${5+i*290/(v.length-1)},${hi===lo?45:80-(y-lo)*70/(hi-lo)}`).join(' ');
+ return`<svg viewBox="0 0 300 90" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="#ffc61a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+const VIEW={
+ home(){
+  if(S.cur)return`<h1>${S.cur.name}</h1><div class="card soft">Перед первым упражнением на каждом снаряде — 1–2 лёгких подхода. Вес должен оставлять 2–3 повтора в запасе. Боль в суставе или груди, головокружение — остановитесь.</div>`
+   +list('Разминка и подвижность, 10 минут',WARM,!S.cur.ex.some(e=>e.sets.some(x=>x.ok)))
+   +S.cur.ex.map((e,i)=>{const x=EX[e.id],p=last(e.id),[, , low,top]=GOALS[S.goal];return`<div class="card">
+    <div class="row"><h2 class="grow">${x[0]}</h2><button data-a="swap" data-i="${i}">Заменить</button></div>
+    <div class="soft">${x[1]} · ${e.id==='plank'?'секунды':low+'–'+top+' повторов'}${p?' · было: '+p.sets.map(s=>s.w+'×'+s.r).join(', '):''}</div>
+    <details class="soft"><summary>Как делать</summary>${x[5]}</details>
+    <div class="set soft"><span>№</span><span>${x[3]?'вес, кг':'доп. вес'}</span><span>${e.id==='plank'?'сек':'повторы'}</span><span></span></div>
+    ${e.sets.map((s,j)=>`<div class="set ${s.ok?'done':''}"><span>${j+1}</span>
+     <input type="number" inputmode="decimal" min="0" value="${s.w}" data-i="${i}" data-j="${j}" data-k="w">
+     <input type="number" inputmode="numeric" min="0" value="${s.r}" data-i="${i}" data-j="${j}" data-k="r">
+     <button data-a="ok" data-i="${i}" data-j="${j}" aria-label="Подход выполнен">✓</button></div>`).join('')}</div>`}).join('')
+   +list('Растяжка в конце, 5 минут',COOL)
+   +`<button class="main" data-a="finish">Закончить тренировку</button>`;
+  const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
+  return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка</div><h2>${DAYS[S.day][0]}</h2>
+   <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
+   <div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+ },
+ history(){
+  return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
+   <div class="soft">${w.min} мин · поднято ${Math.round(volume(w))} кг</div>${w.ex.map(e=>`<div class="soft">${EX[e.id][0]}: ${e.sets.map(s=>s.w+'×'+s.r).join(', ')}</div>`).join('')}</div>`).join('')
+   :'<div class="card soft">Здесь появятся ваши тренировки.</div>');
+ },
+ progress(){
+  const ids=Object.keys(EX).filter(id=>last(id));
+  return`<h1>Прогресс</h1><div class="card"><h2>Вес тела</h2><div class="row"><input id="bw" class="grow" type="number" inputmode="decimal" placeholder="кг"><button data-a="bw">Записать</button></div>
+   ${S.body.length?`<div class="soft">Сейчас ${S.body.at(-1).w} кг</div>`:''}${chart(S.body.map(b=>b.w))}</div>`
+   +ids.map(id=>{const v=S.log.flatMap(w=>w.ex.filter(e=>e.id===id).map(e=>Math.max(...e.sets.map(s=>EX[id][3]?s.w:s.r))));
+    return`<div class="card"><h2>${EX[id][0]}</h2><div class="soft">Рекорд: ${Math.max(...v)}${EX[id][3]?' кг':''}</div>${chart(v)}</div>`}).join('');
+ },
+ more(){
+  return`<h1>Настройки</h1><div class="card"><h2>Цель</h2><select id="goal" style="width:100%">${Object.entries(GOALS).map(([k,g])=>`<option value="${k}" ${k===S.goal?'selected':''}>${g[0]}</option>`).join('')}</select></div>
+   <div class="card"><h2>Резервная копия</h2><div class="soft">Данные хранятся только в телефоне. Скопируйте текст и сохраните себе.</div>
+   <textarea id="bk">${esc(JSON.stringify(S))}</textarea><button data-a="restore">Восстановить из текста</button></div>`;
+ }
+};
+function draw(){
+ const keep=[...document.querySelectorAll('#app details, #app input[type=checkbox]')].map(e=>[e.open,e.checked]),same=draw.tab===tab&&draw.on===!!S.cur;draw.tab=tab;draw.on=!!S.cur;
+ document.querySelector('#app').innerHTML=VIEW[tab]();
+ if(same)document.querySelectorAll('#app details, #app input[type=checkbox]').forEach((e,n)=>{if(!keep[n])return;if(e.tagName==='DETAILS')e.open=keep[n][0];else e.checked=keep[n][1]});
+ document.querySelector('nav').innerHTML=[['home','Тренировка'],['history','История'],['progress','Прогресс'],['more','Настройки']]
+  .map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${k===tab?'on':''}">${n}</button>`).join('');
+}
+let audio;
+const unlock=()=>{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()};
+function beep(){navigator.vibrate&&navigator.vibrate([300,150,300]);if(!audio)return;
+ [0,.3,.6].forEach(d=>{const o=audio.createOscillator();o.frequency.value=880;o.connect(audio.destination);o.start(audio.currentTime+d);o.stop(audio.currentTime+d+.18)})}
+function tick(){
+ const el=document.querySelector('#timer'),left=Math.ceil((rest-Date.now())/1000);
+ if(rest&&left<=0){rest=0;beep()}
+ el.style.display=rest?'flex':'none';
+ if(rest)el.firstChild.textContent='Отдых '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
+setInterval(tick,500);
+
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-a]');if(!b)return;
+ const {a,i,j,t}=b.dataset;
+ unlock();
+ if(a==='add'){rest+=15000;return tick()}
+ if(a==='skip'){rest=0;return tick()}
+ if(a==='tab')tab=t;
+ if(a==='start')startWorkout();
+ if(a==='finish'){if(!confirm('Закончить тренировку? Неотмеченные подходы не сохранятся.'))return;finish()}
+ if(a==='ok'){const s=S.cur.ex[i].sets[j];s.ok=!s.ok;if(s.ok){rest=Date.now()+GOALS[S.goal][4]*1000;tick()}save()}
+ if(a==='swap'){
+  const e=S.cur.ex[i];if(e.sets.some(s=>s.ok)&&!confirm('Отмеченные подходы этого упражнения пропадут. Заменить?'))return;
+  const same=Object.keys(EX).filter(k=>EX[k][1]===EX[e.id][1]);
+  S.cur.ex[i]=makeEx(same[(same.indexOf(e.id)+1)%same.length]);save();
+ }
+ if(a==='bw'){const w=parseFloat(document.querySelector('#bw').value);if(!(w>20&&w<400))return alert('Введите вес в килограммах');S.body.push({t:Date.now(),w});save()}
+ if(a==='restore'){
+  try{const n=JSON.parse(document.querySelector('#bk').value);
+   if(!Array.isArray(n.log)||!Array.isArray(n.body)||!GOALS[n.goal])throw 0;
+   if(!confirm('Заменить все текущие данные?'))return;S=n;save();
+  }catch(e){return alert('Это не похоже на резервную копию')}
+ }
+ draw();
+});
+document.addEventListener('change',ev=>{
+ const el=ev.target,{i,j,k}=el.dataset;
+ if(k){const v=Math.max(0,parseFloat(el.value)||0);const sets=S.cur.ex[i].sets;sets[j][k]=v;
+  // новый вес переносим на следующие неотмеченные подходы
+  if(k==='w'){sets.slice(+j+1).forEach(s=>{if(!s.ok)s.w=v});draw()}save()}
+ if(el.id==='goal'){S.goal=el.value;save()}
+});
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
