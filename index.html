@@ -95,14 +95,22 @@ function nextWeight(prev,step,start,sets,top){
  const w=Math.max(...prev.sets.map(s=>s.w));
  return prev.sets.length>=sets&&prev.sets.every(s=>s.w>=w&&s.r>=top)?w+step:w;
 }
+// Программа 4 недели по 3 тренировки: считаем по законченным тренировкам, после 12-й начинается заново
+const PROG=['2 подхода: осваиваем технику и подбираем вес','Полные подходы: работаем','Полные подходы: работаем','Сравниваем с первой неделей'];
+const prog=()=>{const n=S.log.length%12;return{week:Math.floor(n/3)+1,num:n%3+1,from:S.log.length-n}};
+const progText=()=>{const p=prog();return`Неделя ${p.week}, тренировка ${p.num} из 3`};
+// первая неделя текущего круга — для сравнения на четвёртой
+const firstWeek=id=>{const p=prog();if(p.week<4)return;for(const w of S.log.slice(p.from,p.from+3)){const e=w.ex.find(x=>x.id===id);if(e)return e}};
 function makeEx(id){
- const [, ,,step,start]=EX[id],[,sets,low,top]=GOALS[S.goal];
- const w=nextWeight(last(id),step,start,sets,top);
+ const [, ,,step,start]=EX[id],[,full,low,top]=GOALS[S.goal];
+ const sets=prog().week===1?2:full,prev=last(id);
+ // прибавку решаем по тому, сколько подходов было задано в прошлый раз
+ const w=nextWeight(prev,step,start,prev&&prev.n||full,top);
  return{id,sets:Array.from({length:sets},()=>({w,r:id==='plank'?30:low,ok:false}))};
 }
 const startWorkout=()=>{S.cur={t:Date.now(),name:DAYS[S.day][0],ex:DAYS[S.day][1].map(makeEx)};save()};
 function finish(){
- const ex=S.cur.ex.map(e=>({id:e.id,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
+ const ex=S.cur.ex.map(e=>({id:e.id,n:e.sets.length,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
  if(ex.length){S.log.push({t:S.cur.t,name:S.cur.name,min:Math.round((Date.now()-S.cur.t)/60000),ex});S.day=(S.day+1)%DAYS.length}
  S.cur=null;rest=0;save();
 }
@@ -115,11 +123,11 @@ function chart(v){
 
 const VIEW={
  home(){
-  if(S.cur)return`<h1>${S.cur.name}</h1><div class="card soft">Перед первым упражнением на каждом снаряде — 1–2 лёгких подхода. Вес должен оставлять 2–3 повтора в запасе. Боль в суставе или груди, головокружение — остановитесь.</div>`
+  if(S.cur)return`<h1>${S.cur.name}</h1><div class="card"><b>${progText()}</b><div class="soft">${PROG[prog().week-1]}</div></div><div class="card soft">Перед первым упражнением на каждом снаряде — 1–2 лёгких подхода. Вес должен оставлять 2–3 повтора в запасе. Боль в суставе или груди, головокружение — остановитесь.</div>`
    +list('Разминка и подвижность, 10 минут',WARM,!S.cur.ex.some(e=>e.sets.some(x=>x.ok)))
-   +S.cur.ex.map((e,i)=>{const x=EX[e.id],p=last(e.id),[, , low,top]=GOALS[S.goal];return`<div class="card">
+   +S.cur.ex.map((e,i)=>{const x=EX[e.id],p=last(e.id),[, , low,top]=GOALS[S.goal];const f=firstWeek(e.id);return`<div class="card">
     <div class="row"><h2 class="grow">${x[0]}</h2><button data-a="swap" data-i="${i}">Заменить</button></div>
-    <div class="soft">${x[1]} · ${e.id==='plank'?'секунды':low+'–'+top+' повторов'}${p?' · было: '+p.sets.map(s=>s.w+'×'+s.r).join(', '):''}</div>
+    <div class="soft">${x[1]} · ${e.id==='plank'?'секунды':low+'–'+top+' повторов'}${p?' · было: '+p.sets.map(s=>s.w+'×'+s.r).join(', '):''}${f?' · неделя 1: '+f.sets.map(s=>s.w+'×'+s.r).join(', '):''}</div>
     <div>Работают: <b>${MUS[e.id]}</b></div>
     <button class="play" data-a="show" data-id="${e.id}">▶ Показать, как делать</button>
     <div class="set soft"><span>№</span><span>${x[3]?'вес, кг':'доп. вес'}</span><span>${e.id==='plank'?'сек':'повторы'}</span><span></span></div>
@@ -130,9 +138,9 @@ const VIEW={
    +list('Растяжка в конце, 5 минут',COOL)
    +`<button class="main" data-a="finish">Закончить тренировку</button>`;
   const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
-  return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка</div><h2>${DAYS[S.day][0]}</h2>
+  return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка · ${progText()}</div><h2>${DAYS[S.day][0]}</h2>
    <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
-   <div class="soft">Версия 8</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+   <div class="soft">Версия 9</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
  },
  history(){
   return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
