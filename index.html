@@ -33,6 +33,7 @@ svg{width:100%;height:90px;display:block;margin-top:8px}
 dialog{margin:auto;width:calc(100% - 24px);max-width:420px;max-height:90vh;overflow:auto;background:var(--card);color:var(--ink);border:0;border-radius:18px;padding:14px}
 dialog::backdrop{background:#000c}
 dialog img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;background:#000;border-radius:12px;margin:10px 0}
+dialog [hidden]{display:none}
 dialog ol{margin:10px 0 12px 22px}dialog li{margin-bottom:6px}
 textarea{width:100%;min-height:110px;margin:8px 0;font-size:16px}
 </style>
@@ -79,7 +80,22 @@ const DAYS=[
 const MUS={"squat": "квадрицепсы, ягодицы; поясница и пресс", "legpress": "квадрицепсы, ягодицы; задняя часть бедра", "goblet": "квадрицепсы, ягодицы; пресс", "legext": "квадрицепсы (передняя часть бедра)", "rdl": "задняя часть бедра, ягодицы; поясница", "legcurl": "задняя часть бедра; икры", "thrust": "ягодицы; задняя часть бедра", "bench": "грудь; трицепс, передние плечи", "chest": "грудь; трицепс, передние плечи", "incline": "верх груди; передние плечи, трицепс", "pulldown": "широчайшие (спина); бицепс", "row": "середина спины, широчайшие; бицепс", "dbrow": "широчайшие; бицепс, задние плечи", "ohp": "плечи; трицепс", "lateral": "средняя часть плеч", "curl": "бицепс; предплечья", "hammer": "бицепс, предплечья", "pushdown": "трицепс", "french": "трицепс", "plank": "пресс, мышцы корпуса; плечи", "crunch": "пресс"};
 const WARM=['Разогрев, 5–7 минут: идите быстрым шагом на беговой дорожке','Плечи и руки: стоя, крутите прямыми руками большие круги, 10 раз вперёд и 10 назад','Спина: встаньте на четвереньки, 10 раз плавно прогните спину вниз, потом выгните вверх','Ноги и корпус: шаг одной ногой назад, присядьте и повернитесь в сторону передней ноги. По 6 раз на каждую ногу','Приседания без веса, 10 раз: таз назад, пятки на полу','Таз: руки на поясе, 10 кругов тазом. Стопы: покрутите каждой по 10 раз'];
 const COOL=['Растяжка груди у стены — по 30 сек','Задняя поверхность бедра: наклон к прямой ноге — по 30 сек','Растяжка сгибателей бедра в выпаде — по 30 сек','Поза ребёнка — 40 сек'];
-const list=(t,a,o)=>`<details class="card" ${o?'open':''}><summary><b>${t}</b></summary>${a.map(x=>`<label class="row chk"><input type="checkbox"><span>${x}</span></label>`).join('')}</details>`;
+// разминка и растяжка: [название, что работает, как делать, есть ли фото]
+const HOW={
+ walk:['Ходьба на дорожке','всё тело, сердце','Встаньте на боковые края дорожки и включите малую скорость. Шагните на ленту и постепенно ускоряйтесь до быстрого шага. Идите 5–7 минут, за поручни долго не держитесь.',1],
+ arms:['Круги руками','плечи','Ноги на ширине плеч, руки прямые в стороны. 10 кругов вперёд. 10 кругов назад. Круги постепенно делайте больше.',1],
+ cat:['Прогибы спины на четвереньках','спина','Ладони под плечами, колени под тазом. Плавно прогните спину вниз. Потом выгните вверх, опустив голову. 10 раз без рывков.',1],
+ lungest:['Шаг назад с поворотом','ноги, ягодицы, корпус','Шагните одной ногой назад и присядьте. Поверните корпус в сторону передней ноги. Вернитесь в исходное положение. По 6 раз на каждую ногу.',1],
+ squatbw:['Приседания без веса','ноги, ягодицы','Ноги на ширине плеч. Отводите таз назад и садитесь, пятки на полу. Встаньте. 10 раз.',1],
+ ankle:['Круги тазом и стопами','таз, голеностоп','Руки на поясе, 10 кругов тазом в каждую сторону. Потом держитесь за опору, чуть приподнимите стопу и покрутите ею 10 раз. Смените ногу. На фото показаны круги стопой.',1],
+ wall:['Растяжка груди у стены','грудь, передние плечи','Встаньте боком к стене. Предплечье на стену, локоть на высоте плеча. Мягко отворачивайте корпус от стены, пока не потянется грудь. Держите 30 секунд, потом другая рука.',0],
+ hams2:['Наклон к прямой ноге','задняя поверхность бедра','Выставьте одну ногу чуть вперёд, колено прямое. Наклоняйтесь с ровной спиной, пока не потянется задняя часть бедра. Держите 30 секунд, потом другая нога. На фото наклон к обеим ногам.',1],
+ hipflex:['Растяжка в выпаде','передняя часть бедра и таза','Встаньте на колено, другая стопа впереди. Плавно подайте таз вперёд, спина прямая. Держите 30 секунд. Смените ногу.',1],
+ child:['Поза ребёнка','спина, плечи','Из положения на четвереньках сядьте тазом на пятки. Руки вытяните вперёд по полу, лоб опустите. Дышите спокойно 40 секунд.',1]
+};
+const WARMID=['walk','arms','cat','lungest','squatbw','ankle'],COOLID=['wall','hams2','hipflex','child'];
+const how=id=>EX[id]?[EX[id][0],MUS[id],EX[id][5],1]:HOW[id];
+const list=(t,a,ids,o)=>`<details class="card" ${o?'open':''}><summary><b>${t}</b></summary>${a.map((x,n)=>`<label class="row chk"><input type="checkbox"><span>${x}</span></label><button class="play" data-a="show" data-id="${ids[n]}">▶ Показать, как делать</button>`).join('')}</details>`;
 const GOALS={tone:['Подтянуться, быть сильнее',3,10,12,90],mass:['Набрать мышцы',3,8,12,90],power:['Стать сильнее',4,4,6,150],lean:['Похудеть, подтянуться',3,12,15,60]};
 const KEY='trainer1';
 let S={goal:'tone',day:0,log:[],body:[],cur:null},tab='home',rest=0;
@@ -133,7 +149,7 @@ function chart(v){
 const VIEW={
  home(){
   if(S.cur)return`<h1>${S.cur.name}</h1><div class="card"><b>${progText()}</b><div class="soft">${PROG[prog().week-1]}</div></div><div class="card soft">Перед первым упражнением на каждом снаряде — 1–2 лёгких подхода. Вес должен оставлять 2–3 повтора в запасе. Боль в суставе или груди, головокружение — остановитесь.</div>`
-   +list('Разминка и подвижность, 10 минут',WARM,!S.cur.ex.some(e=>e.sets.some(x=>x.ok)))
+   +list('Разминка и подвижность, 10 минут',WARM,WARMID,!S.cur.ex.some(e=>e.sets.some(x=>x.ok)))
    +S.cur.ex.map((e,i)=>{const x=EX[e.id],p=last(e.id),[, , low,top]=GOALS[S.goal];const f=firstWeek(e.id);return`<div class="card">
     <div class="row"><h2 class="grow">${x[0]}</h2><button data-a="swap" data-i="${i}">Заменить</button></div>
     <div class="soft">${x[1]} · ${e.id==='plank'?'секунды':low+'–'+top+' повторов'}${p?' · было: '+p.sets.map(s=>s.w+'×'+s.r).join(', '):''}${f?' · неделя 1: '+f.sets.map(s=>s.w+'×'+s.r).join(', '):''}</div>
@@ -144,12 +160,12 @@ const VIEW={
      <input type="number" inputmode="decimal" min="0" value="${s.w}" data-i="${i}" data-j="${j}" data-k="w">
      <input type="number" inputmode="numeric" min="0" value="${s.r}" data-i="${i}" data-j="${j}" data-k="r">
      <button data-a="ok" data-i="${i}" data-j="${j}" aria-label="Подход выполнен">✓</button></div>`).join('')}</div>`}).join('')
-   +list('Растяжка в конце, 5 минут',COOL)
+   +list('Растяжка в конце, 5 минут',COOL,COOLID)
    +`<button class="main" data-a="finish">Завершил</button>`;
   const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
   return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка · ${progText()}</div><h2>${DAYS[S.day][0]}</h2>
    <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
-   ${S.send?`<div class="card soft" id="sent">${sendText()}</div>`:''}<div class="soft">Версия 10</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+   ${S.send?`<div class="card soft" id="sent">${sendText()}</div>`:''}<div class="soft">Версия 11</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
  },
  history(){
   return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
@@ -186,11 +202,13 @@ const dlg=document.querySelector('#how');let anim=0,frame=0,shown='';
 const pic=()=>dlg.querySelector('img').src=`ex-${shown}-${frame}.jpg`;
 function play(on){clearInterval(anim);anim=on?setInterval(()=>{frame^=1;pic()},1000):0;dlg.querySelector('.main').textContent=on?'❚❚ Пауза':'▶ Пуск'}
 function show(id){
- shown=id;frame=0;const x=EX[id];
- dlg.querySelector('h2').textContent=x[0];dlg.querySelector('img').alt=x[0];
- dlg.querySelector('.mus').innerHTML='Работают: <b>'+MUS[id]+'</b>';
- dlg.querySelector('ol').innerHTML=x[5].split(/(?<=\.)\s+/).map(t=>`<li>${t}</li>`).join('');
- new Image().src=`ex-${id}-1.jpg`;pic();play(true);dlg.showModal();dlg.scrollTop=0;
+ shown=id;frame=0;const [name,mus,text,photo]=how(id);
+ dlg.querySelector('h2').textContent=name;dlg.querySelector('img').alt=name;
+ dlg.querySelector('.mus').innerHTML='Работают: <b>'+mus+'</b>';
+ dlg.querySelector('ol').innerHTML=text.split(/(?<=\.)\s+/).map(t=>`<li>${t}</li>`).join('');
+ dlg.querySelector('img').hidden=dlg.querySelector('.main').hidden=!photo;
+ if(photo){new Image().src=`ex-${id}-1.jpg`;pic();play(true)}
+ dlg.showModal();dlg.scrollTop=0;
 }
 dlg.addEventListener('close',()=>play(false));
 function tick(){
