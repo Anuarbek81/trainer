@@ -112,7 +112,16 @@ const startWorkout=()=>{S.cur={t:Date.now(),name:DAYS[S.day][0],ex:DAYS[S.day][1
 function finish(){
  const ex=S.cur.ex.map(e=>({id:e.id,n:e.sets.length,sets:e.sets.filter(s=>s.ok)})).filter(e=>e.sets.length);
  if(ex.length){S.log.push({t:S.cur.t,name:S.cur.name,min:Math.round((Date.now()-S.cur.t)/60000),ex});S.day=(S.day+1)%DAYS.length}
- S.cur=null;rest=0;save();
+ S.cur=null;rest=0;save();sync();
+}
+// Отправка тренеру: ссылка «адрес#код» вставляется в настройках и в коде приложения не хранится.
+// Каждый раз шлём всё целиком, поэтому пропущенная отправка догонится следующей.
+const sendText=()=>!S.send?'Не настроено: вставьте ссылку от тренера.':S.sendErr?'Не отправилось. Повторю при следующем открытии.':S.sent?'Отправлено: '+new Date(S.sent).toLocaleString('ru-RU'):'Ещё не отправлялось.';
+function sync(){
+ if(!S.send||!(S.log.length||S.body.length))return;
+ const [url,code]=S.send.split('#');
+ const done=ok=>{S.sendErr=!ok;if(ok)S.sent=Date.now();save();const el=document.querySelector('#sent');if(el)el.textContent=sendText()};
+ fetch(url,{method:'POST',body:JSON.stringify({code,goal:S.goal,log:S.log,body:S.body})}).then(r=>r.json()).then(j=>done(j.ok===true)).catch(()=>done(false));
 }
 const volume=w=>w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+s.w*s.r,0),0);
 function chart(v){
@@ -136,11 +145,11 @@ const VIEW={
      <input type="number" inputmode="numeric" min="0" value="${s.r}" data-i="${i}" data-j="${j}" data-k="r">
      <button data-a="ok" data-i="${i}" data-j="${j}" aria-label="Подход выполнен">✓</button></div>`).join('')}</div>`}).join('')
    +list('Растяжка в конце, 5 минут',COOL)
-   +`<button class="main" data-a="finish">Закончить тренировку</button>`;
+   +`<button class="main" data-a="finish">Завершил</button>`;
   const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
   return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка · ${progText()}</div><h2>${DAYS[S.day][0]}</h2>
    <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
-   <div class="soft">Версия 9</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+   ${S.send?`<div class="card soft" id="sent">${sendText()}</div>`:''}<div class="soft">Версия 10</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
  },
  history(){
   return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
@@ -156,6 +165,8 @@ const VIEW={
  },
  more(){
   return`<h1>Настройки</h1><div class="card"><h2>Цель</h2><select id="goal" style="width:100%">${Object.entries(GOALS).map(([k,g])=>`<option value="${k}" ${k===S.goal?'selected':''}>${g[0]}</option>`).join('')}</select></div>
+   <div class="card"><h2>Отправка тренеру</h2><div class="soft">После тренировки веса, повторы и вес тела уходят на ваш компьютер.</div>
+   <input id="send" style="width:100%;margin:8px 0" type="url" placeholder="Вставьте ссылку" autocomplete="off" value="${esc(S.send||'')}"><div class="soft" id="sent">${sendText()}</div></div>
    <div class="card"><h2>Резервная копия</h2><div class="soft">Данные хранятся только в телефоне. Скопируйте текст и сохраните себе.</div>
    <textarea id="bk">${esc(JSON.stringify(S))}</textarea><button data-a="restore">Восстановить из текста</button></div>`;
  }
@@ -201,14 +212,14 @@ document.addEventListener('click',ev=>{
  if(a==='skip'){rest=0;return tick()}
  if(a==='tab')tab=t;
  if(a==='start')startWorkout();
- if(a==='finish'){if(!confirm('Закончить тренировку? Неотмеченные подходы не сохранятся.'))return;finish()}
+ if(a==='finish'){if(!confirm('Завершить тренировку? Неотмеченные подходы не сохранятся.'))return;finish()}
  if(a==='ok'){const s=S.cur.ex[i].sets[j];s.ok=!s.ok;if(s.ok){rest=Date.now()+GOALS[S.goal][4]*1000;tick()}save()}
  if(a==='swap'){
   const e=S.cur.ex[i];if(e.sets.some(s=>s.ok)&&!confirm('Отмеченные подходы этого упражнения пропадут. Заменить?'))return;
   const same=Object.keys(EX).filter(k=>EX[k][1]===EX[e.id][1]);
   S.cur.ex[i]=makeEx(same[(same.indexOf(e.id)+1)%same.length]);save();
  }
- if(a==='bw'){const w=parseFloat(document.querySelector('#bw').value);if(!(w>20&&w<400))return alert('Введите вес в килограммах');S.body.push({t:Date.now(),w});save()}
+ if(a==='bw'){const w=parseFloat(document.querySelector('#bw').value);if(!(w>20&&w<400))return alert('Введите вес в килограммах');S.body.push({t:Date.now(),w});save();sync()}
  if(a==='restore'){
   try{const n=JSON.parse(document.querySelector('#bk').value);
    if(!Array.isArray(n.log)||!Array.isArray(n.body)||!GOALS[n.goal])throw 0;
@@ -223,8 +234,9 @@ document.addEventListener('change',ev=>{
   // новый вес переносим на следующие неотмеченные подходы
   if(k==='w'){sets.slice(+j+1).forEach(s=>{if(!s.ok)s.w=v});draw()}save()}
  if(el.id==='goal'){S.goal=el.value;save()}
+ if(el.id==='send'){const v=el.value.trim();if(v&&!/^(https:\/\/|http:\/\/127\.0\.0\.1)[^#]+#.+/.test(v))return alert('Это не похоже на ссылку от тренера');S.send=v;S.sent=0;S.sendErr=false;save();document.querySelector('#sent').textContent=sendText();sync()}
 });
-draw();
+draw();sync();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
