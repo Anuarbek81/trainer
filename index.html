@@ -132,7 +132,7 @@ const VIEW={
   const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
   return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка</div><h2>${DAYS[S.day][0]}</h2>
    <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
-   <div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+   <div class="soft">Версия 7</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
  },
  history(){
   return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
