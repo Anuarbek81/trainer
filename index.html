@@ -161,11 +161,11 @@ const VIEW={
      <input type="number" inputmode="numeric" min="0" value="${s.r}" data-i="${i}" data-j="${j}" data-k="r">
      <button data-a="ok" data-i="${i}" data-j="${j}" aria-label="Подход выполнен">✓</button></div>`).join('')}</div>`}).join('')
    +list('Растяжка в конце, 5 минут',COOL,COOLID)
-   +`<button class="main" data-a="finish">Завершил</button>`;
+   +`<button class="main" data-a="finish">Завершил</button><div class="soft">Версия 12</div>`;
   const week=S.log.filter(w=>Date.now()-w.t<7*864e5).length;
   return`<h1>Личный тренер</h1><div class="card"><div class="soft">Следующая тренировка · ${progText()}</div><h2>${DAYS[S.day][0]}</h2>
    <div class="soft">${DAYS[S.day][1].map(i=>EX[i][0]).join(' · ')}</div><br><button class="main" data-a="start">Начать</button></div>
-   ${S.send?`<div class="card soft" id="sent">${sendText()}</div>`:''}<div class="soft">Версия 11</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
+   ${S.send?`<div class="card soft" id="sent">${sendText()}</div>`:''}<div class="soft">Версия 12</div><div class="card soft">Программа на 4 недели: неделя 1 — по 2 подхода, недели 2 и 3 — полные, неделя 4 — сравнение с первой. ${PROG[prog().week-1]}.</div><div class="card">За 7 дней: <b>${week}</b> тренировок. Всего: <b>${S.log.length}</b>.<div class="soft">Оптимально 3 раза в неделю, через день.</div></div>`;
  },
  history(){
   return`<h1>История</h1>`+(S.log.length?S.log.slice().reverse().map(w=>`<div class="card"><h2>${date(w.t)} · ${w.name}</h2>
@@ -254,6 +254,8 @@ document.addEventListener('change',ev=>{
  if(el.id==='goal'){S.goal=el.value;save()}
  if(el.id==='send'){const v=el.value.trim();if(v&&!/^(https:\/\/|http:\/\/127\.0\.0\.1)[^#]+#.+/.test(v))return alert('Это не похоже на ссылку от тренера');S.send=v;S.sent=0;S.sendErr=false;save();document.querySelector('#sent').textContent=sendText();sync()}
 });
+// начатая в старой версии и не отмеченная тренировка убирается сама
+if(S.cur&&!DAYS.some(d=>d[0]===S.cur.name)&&!S.cur.ex.some(e=>e.sets.some(x=>x.ok))){S.cur=null;save()}
 draw();sync();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
